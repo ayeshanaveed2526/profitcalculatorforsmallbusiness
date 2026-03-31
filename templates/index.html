@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Profit Management System</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+    <div class="container">
+        <h1>📊 Profit Calculator</h1>
+        
+        <!-- Add Sale Form -->
+        <h2>Add New Sale</h2>
+        <form id="saleForm">
+            <div class="form-group">
+                <label>Package:</label>
+                <select id="package_name" required>
+                    <option value="">Select Package</option>
+                    <option value="Package 1">Package 1</option>
+                    <option value="Package 2">Package 2</option>
+                    <option value="Package 3">Package 3</option>
+                    <option value="Package 4">Package 4</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label>Package Contents:</label>
+                <textarea id="package_contents" rows="3" placeholder="e.g., 2 chocolates, 1 card, 1 teddy bear" required></textarea>
+            </div>
+            <div class="form-group">
+                <label>Box Cost (Rs):</label>
+                <input type="number" id="box_cost" step="0.01" required>
+            </div>
+            <div class="form-group">
+                <label>Decoration Cost (Rs):</label>
+                <input type="number" id="decoration_cost" step="0.01" required>
+            </div>
+            <div class="form-group">
+                <label>Delivery Cost (Rs):</label>
+                <input type="number" id="delivery_cost" step="0.01" required>
+            </div>
+            <div class="form-group">
+                <label>Original Price (Rs):</label>
+                <input type="number" id="original_price" step="0.01" required>
+            </div>
+            <div class="form-group">
+                <label>Market Price (Rs):</label>
+                <input type="number" id="market_price" step="0.01" required>
+            </div>
+            <div class="form-group">
+                <label>Selling Price (Rs):</label>
+                <input type="number" id="selling_price" step="0.01" required>
+            </div>
+            <button type="submit">Add Sale</button>
+        </form>
+
+        <!-- Statistics -->
+        <h2>Statistics</h2>
+        <div class="stats">
+            <div class="stat-box">
+                <h3>Total Revenue</h3>
+                <p id="totalRevenue">Rs 0.00</p>
+            </div>
+            <div class="stat-box">
+                <h3>Total Profit</h3>
+                <p id="totalProfit">Rs 0.00</p>
+            </div>
+        </div>
+
+        <!-- Break Even Calculator -->
+        <h2>Break-Even Calculator</h2>
+        <form id="breakEvenForm">
+            <div class="form-group">
+                <label>Fixed Cost (Rs):</label>
+                <input type="number" id="fixed_cost" step="0.01" required>
+            </div>
+            <div class="form-group">
+                <label>Selling Price per Unit (Rs):</label>
+                <input type="number" id="be_selling_price" step="0.01" required>
+            </div>
+            <div class="form-group">
+                <label>Variable Cost per Unit (Rs):</label>
+                <input type="number" id="variable_cost" step="0.01" required>
+            </div>
+            <button type="submit">Calculate Break-Even</button>
+        </form>
+        <p id="breakEvenResult" style="margin-top: 15px; font-size: 18px; color: #007bff; font-weight: bold;"></p>
+
+        <!-- Sales Table -->
+        <h2>Sales Records</h2>
+        <table id="salesTable">
+            <thead>
+                <tr>
+                    <th>ID</th>
+                    <th>Package</th>
+                    <th>Contents</th>
+                    <th>Box Cost</th>
+                    <th>Decoration</th>
+                    <th>Delivery</th>
+                    <th>Original Price</th>
+                    <th>Market Price</th>
+                    <th>Selling Price</th>
+                    <th>Total Cost</th>
+                    <th>Profit</th>
+                    <th>Date</th>
+                </tr>
+            </thead>
+            <tbody></tbody>
+        </table>
+
+        <button class="export-btn" onclick="exportData()">📥 Export to Excel</button>
+    </div>
+
+    <script>
+        loadData();
+
+        document.getElementById('saleForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            try {
+                const data = {
+                    package_name: document.getElementById('package_name').value,
+                    package_contents: document.getElementById('package_contents').value,
+                    box_cost: document.getElementById('box_cost').value,
+                    decoration_cost: document.getElementById('decoration_cost').value,
+                    delivery_cost: document.getElementById('delivery_cost').value,
+                    original_price: document.getElementById('original_price').value,
+                    market_price: document.getElementById('market_price').value,
+                    selling_price: document.getElementById('selling_price').value
+                };
+
+                const response = await fetch('/add', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(data)
+                });
+
+                if (response.ok) {
+                    alert('Sale added successfully!');
+                    e.target.reset();
+                    loadData();
+                } else {
+                    alert('Error adding sale. Please check all fields.');
+                }
+            } catch (error) {
+                console.error('Error:', error);
+                alert('Error connecting to server. Please make sure Flask is running.');
+            }
+        });
+
+        document.getElementById('breakEvenForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            try {
+                const data = {
+                    fixed_cost: document.getElementById('fixed_cost').value,
+                    selling_price: document.getElementById('be_selling_price').value,
+                    variable_cost: document.getElementById('variable_cost').value
+                };
+
+                const response = await fetch('/breakeven', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(data)
+                });
+
+                if (response.ok) {
+                    const result = await response.json();
+                    document.getElementById('breakEvenResult').textContent = 
+                        `Units needed to break even: ${result.units_needed}`;
+                } else {
+                    alert('Error calculating break-even point.');
+                }
+            } catch (error) {
+                console.error('Error:', error);
+                alert('Error connecting to server.');
+            }
+        });
+
+        async function loadData() {
+            try {
+                const response = await fetch('/data');
+                const data = await response.json();
+
+                document.getElementById('totalRevenue').textContent = `Rs ${data.total_revenue ? data.total_revenue.toFixed(2) : '0.00'}`;
+                document.getElementById('totalProfit').textContent = `Rs ${data.total_profit ? data.total_profit.toFixed(2) : '0.00'}`;
+
+                const tbody = document.querySelector('#salesTable tbody');
+                tbody.innerHTML = '';
+                
+                if (data.sales && data.sales.length > 0) {
+                    data.sales.forEach(sale => {
+                        tbody.innerHTML += `
+                            <tr>
+                                <td>${sale.id}</td>
+                                <td>${sale.package_name || '-'}</td>
+                                <td>${sale.package_contents || '-'}</td>
+                                <td>Rs ${sale.box_cost ? sale.box_cost.toFixed(2) : '0.00'}</td>
+                                <td>Rs ${sale.decoration_cost ? sale.decoration_cost.toFixed(2) : '0.00'}</td>
+                                <td>Rs ${sale.delivery_cost ? sale.delivery_cost.toFixed(2) : '0.00'}</td>
+                                <td>Rs ${sale.original_price ? sale.original_price.toFixed(2) : '0.00'}</td>
+                                <td>Rs ${sale.market_price ? sale.market_price.toFixed(2) : '0.00'}</td>
+                                <td>Rs ${sale.selling_price ? sale.selling_price.toFixed(2) : '0.00'}</td>
+                                <td>Rs ${sale.total_cost ? sale.total_cost.toFixed(2) : '0.00'}</td>
+                                <td>Rs ${sale.profit ? sale.profit.toFixed(2) : '0.00'}</td>
+                                <td>${sale.date || '-'}</td>
+                            </tr>
+                        `;
+                    });
+                } else {
+                    tbody.innerHTML = '<tr><td colspan="12" style="text-align: center; padding: 20px; color: #999;">No sales records yet. Add your first sale above!</td></tr>';
+                }
+            } catch (error) {
+                console.error('Error loading data:', error);
+                alert('Error loading data. Please refresh the page.');
+            }
+        }
+
+        function exportData() {
+            window.location.href = '/export';
+        }
+    </script>
+</body>
+</html>
